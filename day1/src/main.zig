@@ -38,9 +38,13 @@ pub fn main(init: std.process.Init) !void {
 
     std.mem.sort(OccurencePair, occPairs.items, {}, byCount);
 
+    for (occPairs.items) |item| {
+        print("{d}, {d}\n", .{ item.count, item.value });
+    }
+
     print("{d}\n", .{occPairs.items[0].value * occPairs.items[1].value * occPairs.items[2].value});
 }
 
 fn byCount(_: void, lhs: OccurencePair, rhs: OccurencePair) bool {
-    return lhs.count < rhs.count;
+    return lhs.count > rhs.count;
 }
