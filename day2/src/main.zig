@@ -7,14 +7,14 @@ pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
 
-    var it = init.minimal.args.iterate();
-    _ = it.next();
+    var arg_iterator = init.minimal.args.iterate();
+    _ = arg_iterator.next();
 
-    const path = it.next() orelse {
+    const path = arg_iterator.next() orelse {
         return error.MissingArgument;
     };
 
-    const solution = try std.fmt.parseInt(u32, it.next() orelse return error.MissingArgument, 10);
+    const solution = try std.fmt.parseInt(u32, arg_iterator.next() orelse return error.MissingArgument, 10);
 
     var offsets: std.ArrayList(u8) = .empty;
     defer offsets.deinit(gpa);
@@ -26,19 +26,7 @@ pub fn main(init: std.process.Init) !void {
 
     var reader = file.reader(io, &c);
     while (reader.interface.takeByte()) |char| {
-        const nextOffset: u8 = switch (char) {
-            'r' => 0,
-            'o' => 1,
-            'y' => 2,
-            'g' => 3,
-            'b' => 4,
-            'v' => 5,
-            '\n' => continue,
-            else => {
-                std.debug.print("unknown byte: {d}\n", .{char});
-                return error.UnknownInput;
-            },
-        };
+        const nextOffset: u8 = try determineOffset(char) orelse continue;
 
         try offsets.append(gpa, nextOffset);
     } else |err| switch (err) {
@@ -46,11 +34,26 @@ pub fn main(init: std.process.Init) !void {
         else => return err,
     }
 
-    switch (solution) {
-        1 => try solve_part_1(offsets),
-        2 => try solve_part_2(offsets),
-        else => unreachable,
-    }
+    const res = try switch (solution) {
+        1 => solve_part_1(offsets.items),
+        2 => solve_part_2(offsets.items),
+        else => error.InvalidPuzzleNumber,
+    };
+
+    std.debug.print("{d}\n", .{res});
+}
+
+fn determineOffset(char: u8) !?u8 {
+    return switch (char) {
+        'r' => 0,
+        'o' => 1,
+        'y' => 2,
+        'g' => 3,
+        'b' => 4,
+        'v' => 5,
+        '\n' => null,
+        else => error.UnknownInput,
+    };
 }
 
 fn byDistance(_: void, lhs: u8, rhs: u8) bool {
@@ -59,25 +62,62 @@ fn byDistance(_: void, lhs: u8, rhs: u8) bool {
     return lhs > rhs;
 }
 
-pub fn solve_part_2(offsets: std.ArrayList(u8)) !void {
-    std.mem.sort(u8, offsets.items, {}, byDistance);
-    try solve_part_1(offsets);
-}
-
-pub fn solve_part_1(offsets: std.ArrayList(u8)) !void {
+pub fn solve_part_1(offsets: []const u8) u32 {
     var currentOffset: u8 = 0;
     var count: u32 = 0;
 
-    for (offsets.items) |nextOffset| {
+    for (offsets) |nextOffset| {
         if (nextOffset > currentOffset) {
             count += nextOffset - currentOffset;
         } else if (nextOffset < currentOffset) {
             count += repeatSize - (currentOffset - nextOffset);
         } else {
-            count += 6;
+            count += repeatSize;
         }
         currentOffset = nextOffset;
     }
+    return count;
+}
 
-    std.debug.print("{d}\n", .{count});
+pub fn solve_part_2(offsets: []u8) u32 {
+    std.mem.sort(u8, offsets, {}, byDistance);
+    return solve_part_1(offsets);
+}
+
+fn parseOffsets(gpa: std.mem.Allocator, input: []const u8) !std.ArrayList(u8) {
+    var offsets: std.ArrayList(u8) = .empty;
+    errdefer offsets.deinit(gpa);
+
+    for (input) |char| {
+        const offset = (try determineOffset(char)) orelse continue;
+        try offsets.append(gpa, offset);
+    }
+    return offsets;
+}
+
+test "part 1: example 1" {
+    const gpa = std.testing.allocator;
+
+    var offsets = try parseOffsets(gpa, "roygbv");
+    defer offsets.deinit(gpa);
+
+    try std.testing.expectEqual(@as(u32, 11), solve_part_1(offsets.items));
+}
+
+test "part 1: example 2" {
+    const gpa = std.testing.allocator;
+
+    var offsets = try parseOffsets(gpa, "vbgyor");
+    defer offsets.deinit(gpa);
+
+    try std.testing.expectEqual(@as(u32, 30), solve_part_1(offsets.items));
+}
+
+test "part 1: example 3" {
+    const gpa = std.testing.allocator;
+
+    var offsets = try parseOffsets(gpa, "vvvvvv");
+    defer offsets.deinit(gpa);
+
+    try std.testing.expectEqual(@as(u32, 35), solve_part_1(offsets.items));
 }
