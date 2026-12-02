@@ -8,13 +8,20 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const gpa = init.gpa;
 
-    const file = try std.Io.Dir.cwd().openFile(io, "./data/test.txt", .{});
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+
+    const path = it.next() orelse {
+        return error.MissingArgument;
+    };
+
+    const file = try std.Io.Dir.cwd().openFile(io, path, .{});
     defer file.close(io);
 
     var occurences = std.AutoHashMap(u32, u32).init(gpa);
     defer occurences.deinit();
 
-    var file_buffer: [3]u8 = undefined;
+    var file_buffer: [10]u8 = undefined;
     var reader = file.reader(io, &file_buffer);
 
     while (try reader.interface.takeDelimiter('\n')) |line| {
@@ -36,15 +43,15 @@ pub fn main(init: std.process.Init) !void {
         try occPairs.append(gpa, OccurencePair{ .count = entry.value_ptr.*, .value = entry.key_ptr.* });
     }
 
-    std.mem.sort(OccurencePair, occPairs.items, {}, byCount);
-
-    for (occPairs.items) |item| {
-        print("{d}, {d}\n", .{ item.count, item.value });
-    }
+    std.mem.sort(OccurencePair, occPairs.items, {}, byCountMin);
 
     print("{d}\n", .{occPairs.items[0].value * occPairs.items[1].value * occPairs.items[2].value});
 }
 
-fn byCount(_: void, lhs: OccurencePair, rhs: OccurencePair) bool {
+fn byCountMax(_: void, lhs: OccurencePair, rhs: OccurencePair) bool {
     return lhs.count > rhs.count;
+}
+
+fn byCountMin(_: void, lhs: OccurencePair, rhs: OccurencePair) bool {
+    return lhs.count < rhs.count;
 }
