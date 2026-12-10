@@ -47,7 +47,7 @@ pub fn main(init: std.process.Init) !void {
     for (map.positions, 0..) |pos, idx| {
         for (idx..map.positions.len - 1) |i| {
             const diff: Vec2 = .{ map.positions[i][0] - pos[0], map.positions[i][1] - pos[1] };
-            const rotated: Vec2 = .{ diff[1], -diff[0] };
+            const rotated: Vec2 = .{ -diff[1], diff[0] };
 
             const upper_left = pos;
             const upper_right = add(upper_left, diff);
@@ -61,10 +61,11 @@ pub fn main(init: std.process.Init) !void {
             // Check lower_right now behind y plane of upper_left OR upper_right same y plane
             if (upper_right[0] == pos[0]) continue;
             if (lower_right[0] <= pos[0]) continue;
+            if (lower_left[0] < pos[0]) continue;
 
             // Check fullfilled
-            count += @intFromBool(contains(map.positions, upper_right) and contains(map.positions, lower_right) and contains(map.positions, lower_left));
-            std.debug.print("Found square {any}\n", .{.{ upper_left, upper_right, lower_right, lower_left }});
+            const fulfilled = contains(map.positions, upper_right) and contains(map.positions, lower_right) and contains(map.positions, lower_left);
+            count += @intFromBool(fulfilled);
         }
     }
 
@@ -80,7 +81,7 @@ fn contains(positions: []const Vec2, coords: Vec2) bool {
 
 fn byLocation(_: void, lhs: Vec2, rhs: Vec2) bool {
     if (lhs[0] != rhs[0]) return lhs[0] < rhs[0];
-    return lhs[1] > rhs[1];
+    return lhs[1] < rhs[1];
 }
 
 fn parseInput(allocator: Allocator, reader: *std.Io.Reader) !MapInfo {
